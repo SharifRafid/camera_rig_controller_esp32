@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Camera Rig Controller</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#1a1a2e;--card:#16213e;--card-alt:#0f3460;
+  --accent:#e94560;--accent-dim:#c73a54;
+  --green:#2ecc71;--yellow:#f1c40f;--red:#e74c3c;
+  --text:#eee;--text2:#aaa;--text3:#777;
+  --radius:10px;--shadow:0 2px 12px rgba(0,0,0,.35);
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+html{font-size:15px}
+body{font-family:var(--font);background:var(--bg);color:var(--text);
+  min-height:100vh;padding:0 0 2rem}
+h2{font-size:1rem;font-weight:600;margin-bottom:.6rem;color:var(--text2);
+  text-transform:uppercase;letter-spacing:.06em}
+
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;
+  padding:.8rem 1rem;background:var(--card);border-bottom:1px solid rgba(255,255,255,.06)}
+.header h1{font-size:1.15rem;font-weight:700;letter-spacing:.02em}
+.conn{display:flex;align-items:center;gap:.4rem;font-size:.75rem;color:var(--text2)}
+.conn-dot{width:8px;height:8px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 6px var(--green)}
+.conn-dot.off{background:var(--red);box-shadow:0 0 6px var(--red)}
+
+/* Cards */
+.container{max-width:480px;margin:0 auto;padding:.6rem .7rem;display:flex;flex-direction:column;gap:.7rem}
+.card{background:var(--card);border-radius:var(--radius);padding:1rem;box-shadow:var(--shadow)}
+
+/* Status */
+.status-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.4rem}
+.status-val{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+.status-label{font-size:.7rem;color:var(--text2);text-transform:uppercase}
+.badge{display:inline-block;padding:.2rem .6rem;border-radius:20px;font-size:.7rem;font-weight:600}
+.badge-idle{background:rgba(46,204,113,.15);color:var(--green)}
+.badge-moving{background:rgba(241,196,15,.15);color:var(--yellow)}
+.badge-seq{background:rgba(233,69,96,.15);color:var(--accent)}
+
+/* Track */
+.track-wrap{padding:.4rem 0}
+.track-labels{display:flex;justify-content:space-between;font-size:.65rem;color:var(--text3);margin-bottom:.25rem}
+.track{position:relative;height:18px;background:rgba(255,255,255,.07);border-radius:9px;cursor:pointer;touch-action:none}
+.track-fill{position:absolute;left:0;top:0;height:100%;border-radius:9px;
+  background:linear-gradient(90deg,var(--card-alt),var(--accent));transition:width .3s ease;pointer-events:none}
+.track-thumb{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;
+  background:var(--accent);border:3px solid var(--text);transform:translate(-50%,-50%);
+  transition:left .3s ease;cursor:grab;z-index:2;box-shadow:0 0 8px rgba(233,69,96,.5)}
+.track-thumb:active{cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
+.wp-marker{position:absolute;top:-4px;width:2px;height:26px;background:var(--yellow);
+  border-radius:1px;transform:translateX(-50%);opacity:.7;pointer-events:none;z-index:1}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.3rem;
+  border:none;border-radius:var(--radius);cursor:pointer;font-family:var(--font);
+  font-size:.85rem;font-weight:600;padding:.55rem 1rem;transition:all .15s;
+  color:var(--text);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.btn:active{transform:scale(.96)}
+.btn-accent{background:var(--accent)}
+.btn-accent:active{background:var(--accent-dim)}
+.btn-outline{background:transparent;border:1.5px solid rgba(255,255,255,.15)}
+.btn-outline:active{background:rgba(255,255,255,.06)}
+.btn-card{background:var(--card-alt)}
+.btn-card:active{background:#0b2a4d}
+.btn-sm{padding:.35rem .7rem;font-size:.75rem;border-radius:8px}
+.btn-icon{width:44px;height:44px;padding:0;font-size:1.3rem;border-radius:50%}
+.btn-danger{background:var(--red)}
+.btn-danger:active{background:#c0392b}
+.btn-success{background:var(--green)}
+.btn-success:active{background:#27ae60}
+
+/* Home section */
+.home-section{display:flex;flex-direction:column;gap:.6rem}
+.home-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+.home-note{font-size:.72rem;color:var(--text3);line-height:1.4}
+
+/* Jog */
+.jog-row{display:flex;align-items:center;justify-content:center;gap:1.2rem;margin:.6rem 0}
+.jog-btn{width:64px;height:64px;font-size:1.6rem;border-radius:50%;
+  background:var(--card-alt);border:2px solid rgba(255,255,255,.1)}
+.jog-btn:active{background:var(--accent);border-color:var(--accent)}
+
+/* Speed */
+.slider-row{display:flex;align-items:center;gap:.6rem}
+.slider-row label{font-size:.75rem;color:var(--text2);white-space:nowrap}
+.slider-val{font-size:.8rem;font-weight:700;min-width:2.5rem;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:6px;
+  border-radius:3px;background:rgba(255,255,255,.1);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;
+  border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--text)}
+
+/* Move-to */
+.moveto-row{display:flex;gap:.4rem;align-items:center;margin-top:.4rem}
+input[type=number]{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+  color:var(--text);border-radius:8px;padding:.45rem .6rem;font-size:.85rem;
+  font-family:var(--font);width:100%;outline:none}
+input[type=number]:focus{border-color:var(--accent)}
+input[type=number]::-webkit-inner-spin-button{opacity:.5}
+
+/* Sequence */
+.seq-presets{display:flex;gap:.4rem;margin-bottom:.7rem;flex-wrap:wrap}
+.wp-list{display:flex;flex-direction:column;gap:.45rem;margin-bottom:.7rem;max-height:260px;overflow-y:auto}
+.wp-item{display:flex;align-items:center;gap:.4rem;background:rgba(255,255,255,.04);
+  border-radius:8px;padding:.45rem .5rem;border:1px solid rgba(255,255,255,.06)}
+.wp-item.active{border-color:var(--accent);background:rgba(233,69,96,.08)}
+.wp-num{font-size:.7rem;color:var(--text3);min-width:1.2rem;font-weight:700}
+.wp-field{display:flex;flex-direction:column;gap:.15rem;flex:1}
+.wp-field span{font-size:.6rem;color:var(--text3);text-transform:uppercase}
+.wp-field input{width:100%;padding:.3rem .4rem;font-size:.8rem}
+.wp-reorder{display:flex;flex-direction:column;gap:.1rem}
+.wp-reorder button{background:none;border:none;color:var(--text3);cursor:pointer;
+  font-size:.75rem;padding:.1rem .25rem;line-height:1}
+.wp-reorder button:active{color:var(--text)}
+.wp-del{background:none;border:none;color:var(--red);cursor:pointer;font-size:1rem;padding:.2rem .3rem}
+.wp-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.seq-controls{display:flex;align-items:center;gap:.5rem;margin-top:.7rem;flex-wrap:wrap}
+.loop-label{display:flex;align-items:center;gap:.35rem;font-size:.75rem;color:var(--text2);cursor:pointer;margin-left:auto}
+.loop-label input{accent-color:var(--accent)}
+.seq-status{font-size:.75rem;color:var(--text2);margin-top:.4rem;min-height:1.1rem}
+
+/* Toast */
+.toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%) translateY(80px);
+  background:var(--card);border:1px solid rgba(255,255,255,.1);color:var(--text);
+  padding:.55rem 1.2rem;border-radius:var(--radius);font-size:.8rem;box-shadow:var(--shadow);
+  transition:transform .3s ease,opacity .3s ease;opacity:0;z-index:100;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>Camera Rig Controller</h1>
+  <div class="conn"><span class="conn-dot" id="connDot"></span><span id="connText">Connected</span></div>
+</div>
+
+<div class="container">
+
+  <!-- Status -->
+  <div class="card">
+    <div class="status-row">
+      <div>
+        <div class="status-val" id="posDisplay">0.0 mm</div>
+        <div class="status-label" id="posPct">0.0% of track</div>
+      </div>
+      <span class="badge badge-idle" id="motorBadge">Idle</span>
+    </div>
+  </div>
+
+  <!-- Track Visualizer -->
+  <div class="card">
+    <h2>Track Position</h2>
+    <div class="track-wrap">
+      <div class="track-labels"><span>0 mm</span><span id="trackEndLabel">1000 mm</span></div>
+      <div class="track" id="track">
+        <div class="track-fill" id="trackFill"></div>
+        <div class="track-thumb" id="trackThumb"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Home / Calibration -->
+  <div class="card home-section">
+    <h2>Home / Calibration</h2>
+    <p class="home-note">Move the carriage to the leftmost position, then press <strong>Set Home Here</strong>.</p>
+    <div class="home-actions">
+      <button class="btn btn-accent" onclick="setHome()">Set Home Here</button>
+      <button class="btn btn-card" onclick="goHome()">Go Home</button>
+    </div>
+  </div>
+
+  <!-- Manual Controls -->
+  <div class="card">
+    <h2>Manual Controls</h2>
+    <div class="jog-row">
+      <button class="btn jog-btn" id="jogLeft" aria-label="Jog Left">&#9664;</button>
+      <div style="text-align:center">
+        <div style="font-size:.7rem;color:var(--text3)">JOG</div>
+      </div>
+      <button class="btn jog-btn" id="jogRight" aria-label="Jog Right">&#9654;</button>
+    </div>
+    <div class="slider-row">
+      <label>Speed</label>
+      <input type="range" id="speedSlider" min="1" max="100" value="50">
+      <span class="slider-val" id="speedVal">50%</span>
+    </div>
+    <div class="moveto-row">
+      <input type="number" id="moveToInput" placeholder="Position (mm)" min="0" step="1">
+      <button class="btn btn-card btn-sm" onclick="moveToPosition()">Go</button>
+    </div>
+  </div>
+
+  <!-- Programmable Sequences -->
+  <div class="card">
+    <h2>Programmable Sequence</h2>
+    <div class="seq-presets">
+      <button class="btn btn-outline btn-sm" onclick="presetSlide()">Slide L&#8594;R</button>
+      <button class="btn btn-outline btn-sm" onclick="presetPingPong()">Ping Pong</button>
+    </div>
+    <div class="wp-list" id="wpList"></div>
+    <div class="wp-actions">
+      <button class="btn btn-card btn-sm" onclick="addWaypoint()">+ Add Waypoint</button>
+      <button class="btn btn-outline btn-sm" onclick="clearWaypoints()">Clear All</button>
+    </div>
+    <div class="seq-controls">
+      <button class="btn btn-success btn-sm" id="seqPlayBtn" onclick="seqPlay()">&#9654; Play</button>
+      <button class="btn btn-outline btn-sm" id="seqPauseBtn" onclick="seqPause()" disabled>&#10074;&#10074; Pause</button>
+      <button class="btn btn-danger btn-sm" id="seqStopBtn" onclick="seqStop()" disabled>&#9632; Stop</button>
+      <label class="loop-label"><input type="checkbox" id="loopCheck"> Loop</label>
+    </div>
+    <div class="seq-status" id="seqStatus"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TRACK_LENGTH_MM = 1000;
+
+const state = {
+  homeSet: false,
+  currentPos: 0,
+  speed: 50,
+  motorState: 'idle',
+  waypoints: [],
+  seqIndex: -1,
+  seqRunning: false,
+  seqPaused: false,
+  loopEnabled: false,
+  _moveTimer: null,
+  _seqTimer: null,
+  _jogTimer: null
+};
+
+const $ = id => document.getElementById(id);
+
+/* --- API stubs (simulate with delays) --- */
+
+async function apiSetHome() {
+  console.log('API: POST /api/home');
+  state.homeSet = true;
+  state.currentPos = 0;
+  updateUI();
+  toast('Home position set');
+}
+
+async function apiMoveTo(pos) {
+  pos = clamp(pos, 0, TRACK_LENGTH_MM);
+  console.log('API: POST /api/move?pos=' + pos);
+  setMotorState('moving');
+  await simulateMove(pos);
+  setMotorState('idle');
+}
+
+async function apiJog(dir, speed) {
+  console.log('API: POST /api/jog?dir=' + dir + '&speed=' + speed);
+}
+
+async function apiStop() {
+  console.log('API: POST /api/stop');
+  clearAllTimers();
+  setMotorState('idle');
+}
+
+async function apiRunSequence(waypoints, startIdx) {
+  console.log('API: POST /api/sequence', waypoints);
+}
+
+async function apiPauseSequence() {
+  console.log('API: POST /api/pause');
+}
+
+/* --- Helpers --- */
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function clearAllTimers() {
+  if (state._moveTimer) { clearInterval(state._moveTimer); state._moveTimer = null; }
+  if (state._seqTimer) { clearTimeout(state._seqTimer); state._seqTimer = null; }
+  if (state._jogTimer) { clearInterval(state._jogTimer); state._jogTimer = null; }
+}
+
+function setMotorState(s) {
+  state.motorState = s;
+  updateUI();
+}
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function simulateMove(target) {
+  return new Promise(resolve => {
+    clearInterval(state._moveTimer);
+    const stepSize = Math.max(1, TRACK_LENGTH_MM / 200);
+    const intervalMs = Math.max(5, 30 - state.speed * 0.25);
+    state._moveTimer = setInterval(() => {
+      const diff = target - state.currentPos;
+      if (Math.abs(diff) < stepSize) {
+        state.currentPos = target;
+        clearInterval(state._moveTimer);
+        state._moveTimer = null;
+        updateUI();
+        resolve();
+      } else {
+        state.currentPos += diff > 0 ? stepSize : -stepSize;
+        updateUI();
+      }
+    }, intervalMs);
+  });
+}
+
+/* --- UI Update --- */
+
+function updateUI() {
+  const pct = TRACK_LENGTH_MM > 0 ? (state.currentPos / TRACK_LENGTH_MM) * 100 : 0;
+  $('posDisplay').textContent = state.currentPos.toFixed(1) + ' mm';
+  $('posPct').textContent = pct.toFixed(1) + '% of track';
+  $('trackFill').style.width = pct + '%';
+  $('trackThumb').style.left = pct + '%';
+  $('trackEndLabel').textContent = TRACK_LENGTH_MM + ' mm';
+
+  const badge = $('motorBadge');
+  badge.className = 'badge';
+  if (state.motorState === 'idle') { badge.textContent = 'Idle'; badge.classList.add('badge-idle'); }
+  else if (state.motorState === 'moving') { badge.textContent = 'Moving'; badge.classList.add('badge-moving'); }
+  else { badge.textContent = 'Running Sequence'; badge.classList.add('badge-seq'); }
+
+  $('moveToInput').max = TRACK_LENGTH_MM;
+  renderWaypoints();
+  renderWaypointMarkers();
+}
+
+/* --- Home --- */
+
+function setHome() {
+  apiSetHome();
+}
+
+function goHome() {
+  if (state.motorState !== 'idle') return toast('Motor is busy');
+  apiMoveTo(0);
+  toast('Moving to home');
+}
+
+/* --- Jog --- */
+
+function startJog(dir) {
+  if (state.seqRunning) return;
+  setMotorState('moving');
+  apiJog(dir, state.speed);
+  const step = dir === 'left' ? -2 : 2;
+  state._jogTimer = setInterval(() => {
+    const next = clamp(state.currentPos + step * (state.speed / 50), 0, TRACK_LENGTH_MM);
+    if (next === state.currentPos) { stopJog(); return; }
+    state.currentPos = next;
+    updateUI();
+  }, 20);
+}
+
+function stopJog() {
+  clearInterval(state._jogTimer);
+  state._jogTimer = null;
+  if (state.motorState === 'moving' && !state.seqRunning) setMotorState('idle');
+  apiStop();
+}
+
+function setupJogButtons() {
+  ['jogLeft','jogRight'].forEach(id => {
+    const el = $(id);
+    const dir = id === 'jogLeft' ? 'left' : 'right';
+    el.addEventListener('pointerdown', e => { e.preventDefault(); startJog(dir); });
+    el.addEventListener('pointerup', e => { e.preventDefault(); stopJog(); });
+    el.addEventListener('pointerleave', e => { e.preventDefault(); stopJog(); });
+    el.addEventListener('pointercancel', e => { e.preventDefault(); stopJog(); });
+  });
+}
+
+/* --- Speed --- */
+
+$('speedSlider').addEventListener('input', e => {
+  state.speed = parseInt(e.target.value);
+  $('speedVal').textContent = state.speed + '%';
+});
+
+/* --- Move To --- */
+
+function moveToPosition() {
+  const val = parseFloat($('moveToInput').value);
+  if (isNaN(val)) return toast('Enter a valid position');
+  if (val < 0 || val > TRACK_LENGTH_MM) return toast('Out of range (0-' + TRACK_LENGTH_MM + ')');
+  if (state.motorState !== 'idle') return toast('Motor is busy');
+  apiMoveTo(val);
+}
+
+/* --- Track drag --- */
+
+function setupTrackDrag() {
+  const track = $('track');
+  let dragging = false;
+
+  function posToPct(e) {
+    const rect = track.getBoundingClientRect();
+    const clientX = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+    return clamp((clientX - rect.left) / rect.width * 100, 0, 100);
+  }
+
+  function onDown(e) {
+    if (state.seqRunning) return;
+    e.preventDefault();
+    dragging = true;
+    const pct = posToPct(e);
+    const pos = pct / 100 * TRACK_LENGTH_MM;
+    state.currentPos = Math.round(pos);
+    updateUI();
+  }
+  function onMove(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    const pct = posToPct(e);
+    state.currentPos = Math.round(pct / 100 * TRACK_LENGTH_MM);
+    updateUI();
+  }
+  function onUp() { dragging = false; }
+
+  track.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+}
+
+/* --- Waypoints --- */
+
+function addWaypoint(pos, dwell) {
+  state.waypoints.push({
+    pos: pos !== undefined ? pos : Math.round(state.currentPos),
+    dwell: dwell !== undefined ? dwell : 2
+  });
+  updateUI();
+}
+
+function removeWaypoint(i) {
+  state.waypoints.splice(i, 1);
+  updateUI();
+}
+
+function moveWaypoint(i, dir) {
+  const j = i + dir;
+  if (j < 0 || j >= state.waypoints.length) return;
+  [state.waypoints[i], state.waypoints[j]] = [state.waypoints[j], state.waypoints[i]];
+  updateUI();
+}
+
+function clearWaypoints() {
+  if (state.seqRunning) return toast('Stop the sequence first');
+  state.waypoints = [];
+  updateUI();
+}
+
+function renderWaypoints() {
+  const list = $('wpList');
+  if (!state.waypoints.length) {
+    list.innerHTML = '<div style="font-size:.75rem;color:var(--text3);text-align:center;padding:.5rem">No waypoints added yet</div>';
+    return;
+  }
+  list.innerHTML = state.waypoints.map((wp, i) => {
+    const isActive = state.seqRunning && state.seqIndex === i;
+    return `<div class="wp-item${isActive ? ' active' : ''}">
+      <span class="wp-num">${i + 1}</span>
+      <div class="wp-field"><span>Pos (mm)</span>
+        <input type="number" value="${wp.pos}" min="0" max="${TRACK_LENGTH_MM}" step="1"
+          onchange="state.waypoints[${i}].pos=clamp(+this.value,0,${TRACK_LENGTH_MM});renderWaypointMarkers()"
+          ${state.seqRunning ? 'disabled' : ''}></div>
+      <div class="wp-field"><span>Wait (s)</span>
+        <input type="number" value="${wp.dwell}" min="0" max="999" step="0.5"
+          onchange="state.waypoints[${i}].dwell=Math.max(0,+this.value)"
+          ${state.seqRunning ? 'disabled' : ''}></div>
+      <div class="wp-reorder">
+        <button onclick="moveWaypoint(${i},-1)" ${state.seqRunning ? 'disabled' : ''}>&#9650;</button>
+        <button onclick="moveWaypoint(${i},1)" ${state.seqRunning ? 'disabled' : ''}>&#9660;</button>
+      </div>
+      <button class="wp-del" onclick="removeWaypoint(${i})" ${state.seqRunning ? 'disabled' : ''}>&times;</button>
+    </div>`;
+  }).join('');
+}
+
+function renderWaypointMarkers() {
+  document.querySelectorAll('.wp-marker').forEach(el => el.remove());
+  const track = $('track');
+  state.waypoints.forEach(wp => {
+    const marker = document.createElement('div');
+    marker.className = 'wp-marker';
+    marker.style.left = (wp.pos / TRACK_LENGTH_MM * 100) + '%';
+    track.appendChild(marker);
+  });
+}
+
+/* --- Presets --- */
+
+function presetSlide() {
+  if (state.seqRunning) return toast('Stop the sequence first');
+  state.waypoints = [{ pos: 0, dwell: 1 }, { pos: TRACK_LENGTH_MM, dwell: 1 }];
+  $('loopCheck').checked = false;
+  state.loopEnabled = false;
+  updateUI();
+  toast('Loaded Slide L\u2192R preset');
+}
+
+function presetPingPong() {
+  if (state.seqRunning) return toast('Stop the sequence first');
+  state.waypoints = [
+    { pos: 0, dwell: 1 },
+    { pos: TRACK_LENGTH_MM, dwell: 1 },
+    { pos: 0, dwell: 1 }
+  ];
+  $('loopCheck').checked = true;
+  state.loopEnabled = true;
+  updateUI();
+  toast('Loaded Ping Pong preset');
+}
+
+/* --- Sequence Playback --- */
+
+function seqPlay() {
+  if (!state.waypoints.length) return toast('Add waypoints first');
+  if (state.seqPaused) { seqResume(); return; }
+  if (state.seqRunning) return;
+
+  state.seqRunning = true;
+  state.seqPaused = false;
+  state.seqIndex = 0;
+  state.loopEnabled = $('loopCheck').checked;
+  setMotorState('sequence');
+  apiRunSequence(state.waypoints, 0);
+  updateSeqButtons();
+  runSeqStep();
+}
+
+function seqPause() {
+  if (!state.seqRunning || state.seqPaused) return;
+  state.seqPaused = true;
+  clearAllTimers();
+  apiPauseSequence();
+  $('seqPauseBtn').innerHTML = '&#9654; Resume';
+  $('seqStatus').textContent = 'Paused at waypoint ' + (state.seqIndex + 1);
+}
+
+function seqResume() {
+  if (!state.seqPaused) return;
+  state.seqPaused = false;
+  $('seqPauseBtn').innerHTML = '&#10074;&#10074; Pause';
+  runSeqStep();
+}
+
+function seqStop() {
+  state.seqRunning = false;
+  state.seqPaused = false;
+  state.seqIndex = -1;
+  clearAllTimers();
+  setMotorState('idle');
+  apiStop();
+  $('seqPauseBtn').innerHTML = '&#10074;&#10074; Pause';
+  $('seqStatus').textContent = 'Stopped';
+  updateSeqButtons();
+  updateUI();
+}
+
+function updateSeqButtons() {
+  $('seqPlayBtn').disabled = state.seqRunning && !state.seqPaused;
+  $('seqPauseBtn').disabled = !state.seqRunning;
+  $('seqStopBtn').disabled = !state.seqRunning;
+}
+
+async function runSeqStep() {
+  if (!state.seqRunning || state.seqPaused) return;
+  if (state.seqIndex >= state.waypoints.length) {
+    if (state.loopEnabled) {
+      state.seqIndex = 0;
+    } else {
+      seqStop();
+      toast('Sequence complete');
+      return;
+    }
+  }
+
+  const wp = state.waypoints[state.seqIndex];
+  $('seqStatus').textContent = 'Moving to waypoint ' + (state.seqIndex + 1) + ' (' + wp.pos + ' mm)...';
+  updateUI();
+
+  await simulateMove(wp.pos);
+
+  if (!state.seqRunning || state.seqPaused) return;
+
+  $('seqStatus').textContent = 'At waypoint ' + (state.seqIndex + 1) + ' \u2014 waiting ' + wp.dwell + 's...';
+  updateUI();
+
+  state._seqTimer = setTimeout(() => {
+    if (!state.seqRunning || state.seqPaused) return;
+    state.seqIndex++;
+    runSeqStep();
+  }, wp.dwell * 1000);
+}
+
+/* --- Loop checkbox --- */
+
+$('loopCheck').addEventListener('change', e => {
+  state.loopEnabled = e.target.checked;
+});
+
+/* --- Init --- */
+
+setupJogButtons();
+setupTrackDrag();
+updateUI();
+</script>
+</body>
+</html>
